@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScamShield: is this message a scam?</title>
+<style>
+:root{
+  --ink:#16202b; --muted:#5b6876; --paper:#eef1f4; --card:#ffffff; --line:#d3dae1;
+  --scam:#c2352b; --warn:#b97a0c; --safe:#1b7a58; --accent:#1f4fd8;
+  --scam-bg:#fbe9e7; --warn-bg:#fcf1dc; --safe-bg:#e2f4ec;
+}
+@media (prefers-color-scheme:dark){
+  :root{--ink:#e8edf2; --muted:#9aa7b4; --paper:#11171d; --card:#1a232c; --line:#2d3946;
+  --scam:#ff7a6e; --warn:#f0b64a; --safe:#4fd1a0; --accent:#7ea2ff;
+  --scam-bg:#3a1d1a; --warn-bg:#392a10; --safe-bg:#11302a;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);
+  font:17px/1.55 "Segoe UI","Noto Sans","Noto Sans SC",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:2rem;line-height:1.15;margin:0 0 8px;letter-spacing:-.01em}
+.lede{color:var(--muted);margin:0 0 24px;max-width:56ch}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+label{font-weight:600;display:block;margin-bottom:6px}
+textarea{width:100%;min-height:150px;resize:vertical;padding:12px;border:1px solid var(--line);
+  border-radius:6px;background:var(--paper);color:var(--ink);font:inherit}
+textarea:focus,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.row.split{justify-content:space-between}
+button,select{font:inherit;border-radius:6px;border:1px solid var(--line);background:var(--card);
+  color:var(--ink);padding:9px 14px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;padding:11px 22px}
+@media (prefers-color-scheme:dark){button.primary{color:#0b1220}}
+button:disabled{opacity:.6;cursor:wait}
+.samples{margin:14px 0 0;color:var(--muted);font-size:.9rem}
+.samples button{padding:4px 10px;font-size:.85rem;margin:4px 6px 0 0}
+.thumb{display:none;align-items:center;gap:10px;margin-top:10px;font-size:.9rem;color:var(--muted)}
+.thumb img{max-height:64px;border-radius:4px;border:1px solid var(--line)}
+.thumb button{padding:2px 8px}
+#error{display:none;margin-top:14px;color:var(--scam);font-weight:600}
+#result{display:none;margin-top:24px}
+.verdict{border-radius:10px;padding:20px;border:2px solid var(--c);background:var(--bg)}
+.verdict.scam{--c:var(--scam);--bg:var(--scam-bg)}
+.verdict.suspicious{--c:var(--warn);--bg:var(--warn-bg)}
+.verdict.safe{--c:var(--safe);--bg:var(--safe-bg)}
+.stamp{display:inline-block;font-size:1.9rem;font-weight:800;color:var(--c);
+  border:3px solid var(--c);border-radius:6px;padding:2px 14px;transform:rotate(-2deg);letter-spacing:.02em}
+.type{margin-left:10px;color:var(--muted);font-weight:600}
+.meter{height:10px;background:var(--line);border-radius:5px;margin:16px 0 4px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--c);width:0;transition:width .6s}
+.score{font-size:.85rem;color:var(--muted)}
+.summary{font-size:1.1rem;margin:14px 0 0}
+h2{font-size:1.05rem;margin:24px 0 8px}
+ul,ol{margin:0;padding-left:22px}
+li{margin:6px 0}
+.flag b{display:block}
+.flag span{color:var(--muted)}
+.note{margin-top:28px;font-size:.85rem;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Is this message a scam?</h1>
+  <p class="lede">Paste a suspicious SMS, WhatsApp message or email, or upload a screenshot. You get a verdict, the warning signs, and what to do next.</p>
+
+  <section class="panel">
+    <label for="msg">Message to check</label>
+    <textarea id="msg" placeholder="Paste the message here. You can also paste a screenshot with Ctrl+V."></textarea>
+    <div class="thumb" id="thumb"><img id="thumbImg" alt="Uploaded screenshot preview"><button type="button" id="rmImg">Remove</button></div>
+    <div class="row split">
+      <div class="row" style="margin:0">
+        <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        <button type="button" id="pick">Upload screenshot</button>
+        <label for="lang" style="margin:0;font-weight:400">Answer in</label>
+        <select id="lang">
+          <option value="auto">Same as message</option>
+          <option value="en">English</option>
+          <option value="ms">Bahasa Malaysia</option>
+          <option value="zh">中文</option>
+        </select>
+      </div>
+      <button type="button" class="primary" id="go">Check message</button>
+    </div>
+    <p class="samples">Try an example:
+      <button type="button" data-s="parcel">Parcel fee</button>
+      <button type="button" data-s="bank">Bank (BM)</button>
+      <button type="button" data-s="prize">Prize (中文)</button>
+      <button type="button" data-s="safe">Normal message</button>
+    </p>
+    <div id="error" role="alert"></div>
+  </section>
+
+  <section id="result" aria-live="polite"></section>
+  <p class="note">ScamShield is an AI assistant and can make mistakes. When in doubt, do not click, reply or send money. Call the bank using the number on your card.</p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const SAMPLES = {
+  parcel: "J&T Express: Your parcel is on hold because of an unpaid delivery fee of RM2.50. Pay within 12 hours at http://jnt-my-delivery.top/pay or the parcel will be returned.",
+  bank: "Akaun Maybank anda telah dibekukan. Sila sahkan maklumat anda di http://maybank2u-secure-verify.xyz dalam masa 24 jam atau akaun akan ditutup secara kekal.",
+  prize: "【恭喜】您已被抽中幸运大奖 RM50,000!请点击 http://bit.ly/claim-rm50k 领取,并先缴纳手续费 RM500。",
+  safe: "Hi, this is a reminder that your dental appointment is tomorrow at 3pm. Reply Y to confirm or call the clinic if you need to reschedule."
+};
+let img = null; // {data, type}
+
+function setImage(file){
+  if(!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const [meta, data] = r.result.split(",");
+    img = {data, type: file.type};
+    $("thumbImg").src = r.result;
+    $("thumb").style.display = "flex";
+  };
+  r.readAsDataURL(file);
+}
+function clearImage(){ img = null; $("file").value = ""; $("thumb").style.display = "none"; }
+
+$("pick").onclick = () => $("file").click();
+$("file").onchange = e => setImage(e.target.files[0]);
+$("rmImg").onclick = clearImage;
+document.addEventListener("paste", e => {
+  const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith("image/"));
+  if(f){ e.preventDefault(); setImage(f); }
+});
+document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { $("msg").value = SAMPLES[b.dataset.s]; clearImage(); });
+
+function el(tag, cls, text){ const n = document.createElement(tag); if(cls) n.className = cls; if(text !== undefined) n.textContent = text; return n; }
+
+function render(d){
+  const box = $("result"); box.replaceChildren();
+  const labels = {scam:"SCAM", suspicious:"SUSPICIOUS", safe:"LOOKS SAFE"};
+  const v = el("div", "verdict " + d.verdict);
+  const head = el("div");
+  head.append(el("span","stamp",labels[d.verdict]));
+  if(d.scam_type && d.scam_type !== "None") head.append(el("span","type",d.scam_type));
+  v.append(head);
+  const m = el("div","meter"), bar = el("i"); m.append(bar); v.append(m);
+  v.append(el("div","score","Risk score: " + d.risk_score + " / 100"));
+  v.append(el("p","summary",d.summary));
+  box.append(v);
+
+  if(d.red_flags.length){
+    box.append(el("h2",null,"Warning signs"));
+    const ul = el("ul");
+    d.red_flags.forEach(f => { const li = el("li","flag"); li.append(el("b",null,f.flag), el("span",null,f.explanation)); ul.append(li); });
+    box.append(ul);
+  }
+  if(d.what_to_do.length){
+    box.append(el("h2",null,"What to do"));
+    const ol = el("ol"); d.what_to_do.forEach(s => ol.append(el("li",null,s))); box.append(ol);
+  }
+  if(d.report_to.length){
+    box.append(el("h2",null,"Report it"));
+    const ul = el("ul");
+    d.report_to.forEach(r => { const li = el("li"); li.append(el("b",null,r.name + ": "), document.createTextNode(r.how)); ul.append(li); });
+    box.append(ul);
+  }
+  box.style.display = "block";
+  requestAnimationFrame(() => bar.style.width = d.risk_score + "%");
+  box.scrollIntoView({behavior:"smooth", block:"start"});
+}
+
+$("go").onclick = async () => {
+  const text = $("msg").value.trim();
+  $("error").style.display = "none";
+  if(!text && !img){ $("error").textContent = "Paste a message or upload a screenshot first."; $("error").style.display = "block"; return; }
+  const btn = $("go"); btn.disabled = true; btn.textContent = "Checking...";
+  try{
+    const res = await fetch("/api/check", {method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({text, language:$("lang").value, image_base64: img?.data || null, image_type: img?.type || null})});
+    const data = await res.json();
+    if(!res.ok) throw new Error(data.detail || "Something went wrong. Please try again.");
+    render(data);
+  }catch(err){
+    $("error").textContent = err.message; $("error").style.display = "block";
+  }finally{ btn.disabled = false; btn.textContent = "Check message"; }
+};
+</script>
+</body>
+</html>
