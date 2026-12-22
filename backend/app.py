@@ -60,7 +60,10 @@ def call_gemini(user_text: str, image_b64: Optional[str], image_type: Optional[s
         raise HTTPException(502, f"Gemini rejected the request ({r.status_code}). Check GEMINI_API_KEY and GEMINI_MODEL: {r.text[:200]}")
     if r.status_code == 404:
         raise HTTPException(502, f"Model '{GEMINI_MODEL}' not found. Set GEMINI_MODEL in .env to a free model listed in Google AI Studio.")
-    r.raise_for_status()
+    if r.status_code in (500, 502, 503, 504):
+        raise HTTPException(503, "Google's AI is busy right now. Wait a few seconds and try again.")
+    if r.status_code != 200:
+        raise HTTPException(502, f"Gemini error {r.status_code}: {r.text[:200]}")
     cands = r.json().get("candidates") or []
     if not cands:
         raise ValueError("empty response")
