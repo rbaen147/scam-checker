@@ -29,8 +29,18 @@ Schema:
   "summary": string,                                 // 1-2 plain sentences a grandparent could understand
   "red_flags": [ { "flag": string, "explanation": string } ],   // max 5, most important first; [] if none
   "what_to_do": [ string ],                          // 2-4 short, concrete steps
-  "report_to": [ { "name": string, "how": string } ] // [] if verdict is safe
+  "report_to": [ { "name": string, "how": string } ], // [] if verdict is safe
+  "highlights": [ { "quote": string, "label": string, "kind": string } ]  // see below
 }
+
+Highlights: pick up to 8 dangerous parts of the message text. "quote" must be copied EXACTLY, \
+character for character, from the message (a link, a short phrase, an amount of money). Keep each \
+quote short (one link or phrase, never a whole sentence) and never overlap two quotes. "label" is \
+a 2-5 word reason written in the output language (e.g. "Fake link", "Urgent pressure", \
+"Asks for money"). "kind" is one of: "link" (suspicious URL or lookalike domain), "urgency" \
+(deadline or threat), "money" (asks for payment, fee or transfer), "credentials" (asks for OTP/TAC, \
+password, IC or card number), "impersonation" (pretends to be a bank, courier, police or government), \
+"other". Use [] if the verdict is safe or there is no message text (screenshot only).
 
 Guidance:
 - Be honest about uncertainty. Use "suspicious" when you cannot tell; do not call something a scam \

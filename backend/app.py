@@ -50,7 +50,7 @@ def call_gemini(user_text: str, image_b64: Optional[str], image_type: Optional[s
     body = {
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": [{"role": "user", "parts": parts}],
-        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 2048},
+        "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 3072},
     }
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
     r = httpx.post(url, json=body, headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, timeout=60)
@@ -76,7 +76,7 @@ def call_anthropic(user_text: str, image_b64: Optional[str], image_type: Optiona
         content.append({"type": "image", "source": {"type": "base64", "media_type": image_type, "data": image_b64}})
     content.append({"type": "text", "text": user_text})
     resp = get_client().messages.create(
-        model=CLAUDE_MODEL, max_tokens=1200, system=SYSTEM_PROMPT,
+        model=CLAUDE_MODEL, max_tokens=1600, system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": content}],
     )
     return "".join(b.text for b in resp.content if b.type == "text")
@@ -100,7 +100,47 @@ def parse_json(raw: str) -> dict:
         return json.loads(match.group(0))
 
 
-def normalise(data: dict) -> dict:
+KINDS = {"link", "urgency", "money", "credentials", "impersonation", "other"}
+
+
+def build_segments(text: str, items) -> list:
+    """Split the original message into plain and highlighted segments.
+    Only quotes that really occur in the message are kept (no hallucinated highlights)."""
+    if not text or not isinstance(items, list):
+        return []
+    low = text.lower()
+    spans = []
+    for h in items[:10]:
+        if not isinstance(h, dict):
+            continue
+        quote = str(h.get("quote", "")).strip()
+        if len(quote) < 2:
+            continue
+        i = text.find(quote)
+        if i < 0:
+            i = low.find(quote.lower())
+        if i < 0:
+            continue
+        j = i + len(quote)
+        if any(i < e and j > s for s, e, _, _ in spans):
+            continue
+        kind = str(h.get("kind", "other")).lower()
+        spans.append((i, j, str(h.get("label", ""))[:40], kind if kind in KINDS else "other"))
+    if not spans:
+        return []
+    spans.sort()
+    segments, pos = [], 0
+    for i, j, label, kind in spans:
+        if i > pos:
+            segments.append({"text": text[pos:i]})
+        segments.append({"text": text[i:j], "label": label, "kind": kind})
+        pos = j
+    if pos < len(text):
+        segments.append({"text": text[pos:]})
+    return segments
+
+
+def normalise(data: dict, text: str = "") -> dict:
     verdict = str(data.get("verdict", "suspicious")).lower()
     if verdict not in {"safe", "suspicious", "scam"}:
         verdict = "suspicious"
@@ -112,6 +152,7 @@ def normalise(data: dict) -> dict:
         "verdict": verdict,
         "risk_score": score,
         "scam_type": str(data.get("scam_type", "")),
+        "message_segments": build_segments(text, data.get("highlights", [])),
         "summary": str(data.get("summary", "")),
         "red_flags": [
             {"flag": str(f.get("flag", "")), "explanation": str(f.get("explanation", ""))}
@@ -148,7 +189,7 @@ def check(req: CheckRequest):
         which = provider()
         call = call_gemini if which == "gemini" else call_anthropic
         raw = call(user_text, req.image_base64, req.image_type)
-        return normalise(parse_json(raw))
+        return normalise(parse_json(raw), text)
     except HTTPException:
         raise
     except (json.JSONDecodeError, ValueError):

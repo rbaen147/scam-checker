@@ -57,7 +57,19 @@ li{margin:6px 0}
 .flag b{display:block}
 .flag span{color:var(--muted)}
 .note{margin-top:28px;font-size:.85rem;color:var(--muted)}
-@media (prefers-reduced-motion:reduce){.meter i{transition:none}}
+.msgbox{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;
+  white-space:pre-wrap;overflow-wrap:anywhere;line-height:2.1}
+mark{--k:var(--muted);color:inherit;background:color-mix(in srgb,var(--k) 22%,transparent);
+  border-bottom:3px solid var(--k);padding:1px 2px;border-radius:3px}
+mark.link{--k:var(--scam)} mark.urgency{--k:var(--warn)} mark.money{--k:#a23bbd}
+mark.credentials{--k:#d6336c} mark.impersonation{--k:var(--accent)}
+@media (prefers-color-scheme:dark){mark.money{--k:#d79cf0} mark.credentials{--k:#ff8fb3}}
+mark b{display:inline-block;margin-left:6px;padding:0 7px;border-radius:10px;font-size:.7rem;
+  line-height:1.5;letter-spacing:.02em;vertical-align:middle;background:var(--k);color:var(--card);
+  white-space:normal}
+mark.pop{animation:pop .45s ease both}
+@keyframes pop{from{background:transparent;border-bottom-color:transparent;opacity:.4}}
+@media (prefers-reduced-motion:reduce){.meter i{transition:none}mark.pop{animation:none}}
 </style>
 </head>
 <body>
@@ -142,6 +154,19 @@ function render(d){
   v.append(el("div","score","Risk score: " + d.risk_score + " / 100"));
   v.append(el("p","summary",d.summary));
   box.append(v);
+
+  if(d.message_segments && d.message_segments.length){
+    box.append(el("h2",null,"Where the danger is"));
+    const mb = el("div","msgbox"); let n = 0;
+    d.message_segments.forEach(sg => {
+      if(!sg.kind){ mb.append(document.createTextNode(sg.text)); return; }
+      const mk = el("mark","pop " + sg.kind, sg.text);
+      mk.style.animationDelay = (0.5 + n++ * 0.35) + "s";
+      if(sg.label) mk.append(el("b",null,sg.label));
+      mb.append(mk);
+    });
+    box.append(mb);
+  }
 
   if(d.red_flags.length){
     box.append(el("h2",null,"Warning signs"));
