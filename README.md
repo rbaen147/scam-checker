@@ -6,7 +6,7 @@
 **Live demo:** _add your link here_  
 **Demo video:** _add your link here_
 
-![ScamShield demo](docs/screenshot.png)
+![ScamShield demo](docs/screenshot.PNG)
 
 ## The problem
 Parcel-fee texts, fake bank alerts, "lucky draw" prizes and Macau scam calls reach people every day in Malaysia. Many victims are older or more comfortable in Malay or Chinese than English, and most scam checkers are English-only and written for tech-savvy users.
